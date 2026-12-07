@@ -6811,7 +6811,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
   });
 
   it.effect(
-    "applies model, effort and Fast changes to a process running a background shell, but not thinking or a cleared effort",
+    "applies model, effort and Fast changes to a process running a background shell, and keeps the process for thinking or a cleared effort",
     () =>
       Effect.gen(function* () {
         const harness = yield* makeWakeHarness;
@@ -6872,19 +6872,11 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           [5, CLAUDE_TEST_RESTART_MODEL_SELECTION],
           [6, { ...normal, model: "claude-haiku-4-5-20251001" }],
         ] as const) {
-          const refused = yield* harness.runtime
-            .startTurn(turn(ordinal, selection))
-            .pipe(Effect.result);
-          assert.equal(refused._tag, "Failure");
-          if (refused._tag === "Failure") {
-            assert.instanceOf(
-              refused.failure.cause,
-              ClaudeAdapterV2.ClaudeBackgroundWorkBlocksQueryReplacementError,
-            );
-          }
+          yield* harness.runtime.startTurn(turn(ordinal, selection));
+          yield* settle;
         }
         assert.strictEqual(harness.getOpenedOptions(), originalOptions);
-        assert.lengthOf(harness.offeredMessages, 4);
+        assert.lengthOf(harness.offeredMessages, 6);
         assert.lengthOf(harness.liveSelectionChanges, 3);
         assert.isTrue(yield* harness.hasPendingBackgroundWork);
       }).pipe(
@@ -17346,7 +17338,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  it.effect("refuses a thinking change that would kill a running background subagent", () =>
+  it.effect("keeps the live process for a thinking change while a background subagent runs", () =>
     Effect.gen(function* () {
       const changes = yield* makeChangeSignal;
       const SUBAGENT_TASK_ID = "task-model-change-running-subagent";
@@ -17459,7 +17451,6 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         }),
       );
       yield* changes.until(() => terminals().length === 1);
-      const settledTurn = terminals()[0]!;
 
       assert.isFalse(yield* runtime.hasPendingBackgroundWorkForThread!(providerThread));
       assert.isTrue(
@@ -17494,18 +17485,20 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             modelSelection: alternateModel,
           }),
         );
-      const refused = yield* switchTurn("attempt-claude-model-change-running-subagent-b").pipe(
-        Effect.flip,
-      );
-      assert.equal(
-        makeProviderFailure({ cause: refused, class: "provider_error" }).message,
-        new ClaudeAdapterV2.ClaudeBackgroundWorkBlocksQueryReplacementError().message,
-      );
+      yield* switchTurn("attempt-claude-model-change-running-subagent-b");
       assert.lengthOf(processQueues, 1);
+      yield* Queue.offer(
+        firstProcess,
+        makeResultFrame({
+          uuid: "00000000-0000-4000-8000-000000000904",
+          result: "Answered on the live process.",
+        }),
+      );
+      yield* changes.until(() => terminals().length === 2);
 
       yield* runtime.interruptTurn({
         providerThread,
-        providerTurnId: settledTurn.providerTurnId,
+        providerTurnId: terminals()[1]!.providerTurnId,
         requestRuntimeRestart: true,
       });
       yield* switchTurn("attempt-claude-model-change-running-subagent-c");
@@ -17518,7 +17511,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           result: "Switched model.",
         }),
       );
-      yield* changes.until(() => terminals().length === 2);
+      yield* changes.until(() => terminals().length === 3);
       yield* runtime.startTurn(
         makeClaudeTestTurnInput({
           threadId,
