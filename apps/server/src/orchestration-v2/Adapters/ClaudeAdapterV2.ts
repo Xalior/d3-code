@@ -270,6 +270,7 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
+import * as D3ClaudeLiveProcess from "./D3ClaudeLiveProcess.ts";
 
 export const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
 /** The query exited before the turn attached, so the prompt was never offered. */
@@ -14837,6 +14838,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             !existing.stopping &&
             (yield* liveProcessRunsBackgroundWork(existing))
           ) {
+            if (existing.nativeThreadId === nativeThreadId)
+              return yield* D3ClaudeLiveProcess.keep(existing, turnInput.threadId);
             return yield* new ClaudeBackgroundWorkBlocksQueryReplacementError();
           }
 

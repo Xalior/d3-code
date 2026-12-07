@@ -92,6 +92,7 @@ import {
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as D3ProviderSessionManager from "./D3ProviderSessionManager.ts";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
@@ -4198,4 +4199,4 @@ export const layerWithOptions = (
     }),
   );
 
-export const layer = layerWithOptions();
+export const layer = layerWithOptions(D3ProviderSessionManager.options);
