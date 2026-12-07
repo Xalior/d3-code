@@ -10,6 +10,7 @@ Each fix lives on its own branch and lists the upstream ticket or pull request i
 
 - [t3code#8129](https://github.com/pingdotgg/t3code/pull/8129) - `fix/file-tree-header-inset` - The mobile file tree no longer scrolls under the translucent header. The inset that compensates for the header was only calculated on iOS 26, so on earlier versions rows sat underneath it. Submitted upstream.
 - [t3code#8136](https://github.com/pingdotgg/t3code/pull/8136) - `fix/passkey-signing-requires-clerk` - A signed macOS build no longer demands a passkey provisioning profile when cloud features are switched off. Passkey sign-in serves T3 Connect, so with no Clerk key configured there is nothing for the entitlement to claim. Submitted upstream.
+- No upstream ticket - `fix/claude-keep-live-process` - Claude keeps its process while a thread is idle or runs background work. Idle sessions stay loaded for 30 minutes, not 2, so a front agent that waits on a long subagent is not restarted on its next message. A message sent while background agents or commands run goes to the live process instead of being refused; that process keeps the model, settings and tools it opened with until a later process picks up a change. The two upstream tests that expected the refusal now expect the kept process. Not submitted upstream.
 
 ---
 
