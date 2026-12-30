@@ -5619,6 +5619,25 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("refuses a change to Plan mode while background work runs", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Start the build in the background.");
+      yield* h.claude.emitAndWait(wakeTaskStarted);
+      yield* h.finishTurn();
+
+      const refused = yield* h
+        .startTurn("Plan the next step.", { runtimePolicy: { interactionMode: "plan" } })
+        .pipe(Effect.flip);
+      assert.instanceOf(
+        refused.cause,
+        ClaudeAdapter.ClaudeBackgroundWorkBlocksQueryReplacementError,
+      );
+      assert.lengthOf(h.claude.offers(), 1);
+      assert.isTrue(yield* h.hasPendingBackgroundWork);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   describe("reverting a refused message during background work", () => {
     const reply = "00000000-0000-4000-8000-00000000a001";
     const transcriptLine = (type: "user" | "assistant", uuid: string, text: string) =>
@@ -5645,7 +5664,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       h
         .startTurn("Refused", {
           providerThread,
-          modelSelection: CLAUDE_TEST_RESTART_MODEL_SELECTION,
+          runtimePolicy: { interactionMode: "plan" },
         })
         .pipe(Effect.flip);
     const revert = (
@@ -10813,7 +10832,6 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         yield* h.finishTurn("Noon.");
         assert.isTrue(backgroundWorkHoldsCompletion(h.publishedRoster()));
         assert.isTrue(yield* h.hasPendingBackgroundWork);
-        const keptTurn = h.lastProviderTurn();
         yield* fileSystem.writeFileString(
           path.join(projectDir, `${NATIVE_SESSION}.jsonl`),
           `${encodeJsonString({
@@ -10824,28 +10842,9 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         );
 
         changed = true;
-        const refused = yield* h
-          .startTurn("Read my files.", { providerTurnOrdinal: 3 })
-          .pipe(Effect.flip);
-        assert.instanceOf(
-          refused.cause,
-          ClaudeAdapter.ClaudeBackgroundWorkBlocksQueryReplacementError,
-        );
-        assert.equal(h.claude.closeCount(), 0);
-
-        // Reverting the refused message, which Claude never got, leaves the wakeup scheduled.
-        const reverted = yield* h.runtime.rollbackThread({
-          providerThread: h.lastProviderThread(),
-          target: {
-            type: "provider_turn",
-            checkpointId: CheckpointId.make("cp-revert-refused"),
-            appRunOrdinal: 2,
-            providerTurn: keptTurn,
-          },
-          providerThreadTurns: [keptTurn],
-          restoreFiles: false,
-        });
-        assert.isTrue(reverted.providerThread.rollbackKeptBackgroundWork);
+        yield* h.startTurn("Read my files.", { providerTurnOrdinal: 3 });
+        yield* h.finishTurn();
+        assert.equal(h.claude.processCount(), 1);
         assert.equal(h.claude.closeCount(), 0);
         assert.isTrue(backgroundWorkHoldsCompletion(h.publishedRoster()));
 
@@ -10867,7 +10866,7 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         }
         yield* h.claude.emitAndWait(F.assistantText("WOKE"));
         yield* h.finishTurn("WOKE");
-        assert.equal(h.harness.terminals()[2]?.status, "completed");
+        assert.equal(h.harness.terminals()[3]?.status, "completed");
         assert.equal(backgroundWorkHoldsCompletion(h.publishedRoster()), rescheduled);
         assert.equal(yield* h.hasPendingBackgroundWork, rescheduled);
         if (!rescheduled) {

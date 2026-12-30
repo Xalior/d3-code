@@ -17404,7 +17404,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 existing.mcpToolsFingerprint !== mcpSession?.tools?.fingerprint) &&
                 (yield* holdsScheduledWork(existing.nativeThreadId))))
           ) {
-            if (existing.nativeThreadId === nativeThreadId)
+            if (
+              existing.nativeThreadId === nativeThreadId &&
+              D3ClaudeLiveProcess.accepts(existing, { ...turnInput, queryPolicy })
+            )
               return yield* D3ClaudeLiveProcess.keep(existing, turnInput.threadId);
             return yield* new ClaudeBackgroundWorkBlocksQueryReplacementError();
           }
