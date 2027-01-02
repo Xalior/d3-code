@@ -151,8 +151,6 @@ import { knownLaunchURL } from "./lib/launchURL";
 import { markLaunchSettled, whenLaunchQuiet, whenLaunchSettled } from "./lib/launchSettled";
 import { perfProbe } from "./features/development/perf-probe-hooks";
 
-import { withD3Linking } from "./lib/d3Linking";
-
 // Bare, so that it loads now: it returns unsent answers to the draft when a request resolves, which
 // can happen before a thread opens.
 import "./state/use-selected-thread-requests";
@@ -513,7 +511,7 @@ function AppContent() {
               <NativeLayoutMetricsProvider>
                 <Navigation
                   ref={attachRootNavigation}
-                  linking={withD3Linking(appLinking)}
+                  linking={appLinking}
                   onReady={handleNavigationReady}
                   theme={navigationTheme}
                   onStateChange={handleNavigationStateChange}

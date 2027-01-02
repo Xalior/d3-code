@@ -1,12 +1,15 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
+import { D3_LINKING_PREFIXES } from "./d3Linking";
+
 /** The URL prefixes of app links, besides the one this build's own scheme gives. */
 export const APP_LINK_PREFIXES = [
   "t3code://",
   "t3code-dev://",
   "t3code-preview://",
   DEFAULT_HOSTED_APP_URL,
+  ...D3_LINKING_PREFIXES,
 ];
 
 /** The path of a link to the thread screen. */
